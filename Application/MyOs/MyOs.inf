@@ -1,0 +1,21 @@
+[Defines]
+    INF_VERSION    = 0x0001001B
+    BASE_NAME      = MyOs
+    FILE_GUID      = 2C8E4A71-9D35-4F60-B1A2-8E7D3C5F9026
+    MODULE_TYPE    = UEFI_APPLICATION
+    VERSION_STRING = 1.0
+    ENTRY_POINT    = UefiMain
+
+[Sources]
+    main.cpp
+    ../../Graphics/renderer.cpp
+    ../../Graphics/framebuffer.cpp
+
+[Packages]
+    MdePkg/MdePkg.dec
+    MyOsPkg/MyOsPkg.dec
+
+[LibraryClasses]
+    UefiApplicationEntryPoint
+    UefiLib
+    UefiBootServicesTableLib
