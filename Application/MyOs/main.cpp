@@ -6,6 +6,7 @@ extern "C" {
     #include <Library/UefiBootServicesTableLib.h>
     #include <Library/BaseMemoryLib.h>
     #include <Protocol/GraphicsOutput.h>
+    #include <Protocol/SimplePointer.h>
 }
 
 /*
@@ -20,25 +21,19 @@ extern "C" {
         cd /home/flopdy/repos/myOs/edk2/
         . edksetup.sh
         build -p MyOsPkg/MyOsPkg.dsc -a X64 -t GCC -b DEBUG
-    output is in /home/flopdy/repos/myOs/edk2/Build/MyOs/DEBUG_GCC/X64/MyOs.efi
+    output is in
+    /home/flopdy/repos/myOs/edk2/Build/MyOs/DEBUG_GCC/X64/MyOs.efi
 */
-
-
-
-// struct displayRect
-// {
-
-// }
 
 void stallSecs(float secs)
 {
     gBS->Stall(secs * 1000000);
 }
 
-void clearScreen()
-{
-    gST->ConOut->ClearScreen(gST->ConOut);
-}
+// void clearScreen()
+// {
+//     gST->ConOut->ClearScreen(gST->ConOut);
+// }
 
 void setCursorPos(UINTN col, UINTN row)
 {
@@ -75,7 +70,6 @@ EFI_STATUS EFIAPI UefiMain(
         nullptr,
         (VOID**)&gop
     );
-    
     if (EFI_ERROR(locateStatus))
     {
         Print((CHAR16*)L"There was an error locating the graphics protocol.\n");
@@ -85,8 +79,84 @@ EFI_STATUS EFIAPI UefiMain(
         return EFI_SUCCESS;
     }
 
-    // UINTN horizontalRes = gop->Mode->Info->HorizontalResolution;
-    // UINTN verticalRes = gop->Mode->Info->VerticalResolution;
+    // get best graphics mode
+    UINT32 bestModeI = 0;
+    UINT32 maxPixels = 0;
+    UINT32 horizontalRes;
+    UINT32 verticalRes;
+    for (UINT32 i = 0; i < gop->Mode->MaxMode; i++)
+    {
+        UINTN size;
+        EFI_GRAPHICS_OUTPUT_MODE_INFORMATION* gopModeInfo = nullptr;
+        EFI_STATUS queryModeStatus = gop->QueryMode(gop, i, &size, &gopModeInfo);
+        
+        if (!EFI_ERROR(queryModeStatus))
+        {
+            UINT32 h = gopModeInfo->HorizontalResolution;
+            UINT32 v = gopModeInfo->VerticalResolution;
+
+            UINT32 curPixels = h * v;
+
+            // if ((curPixels > maxPixels) && (h*3 == v*4))
+            if (curPixels > maxPixels)
+            {
+                horizontalRes = h;
+                verticalRes = v;
+                maxPixels = curPixels;
+                bestModeI = i;
+            }
+
+            gBS->FreePool(gopModeInfo);
+        }
+    }
+    // apply best graphics mode
+    if (bestModeI != gop->Mode->Mode)
+    {
+        EFI_STATUS setModeStatus = gop->SetMode(gop, bestModeI);
+        if (EFI_ERROR(setModeStatus))
+        {
+            Print((CHAR16*)L"There was an error applying the graphics protocol.\n");
+            Print((CHAR16*)L"%r\n", setModeStatus);
+            stallSecs(3);
+            return EFI_SUCCESS;
+        }
+    }
+
+    Print((CHAR16*)L"%u\n", horizontalRes);
+    Print((CHAR16*)L"%u\n", verticalRes);
+    // Print((CHAR16*)L"%u\n", gop->Mode->Info->HorizontalResolution);
+    // Print((CHAR16*)L"%u\n", gop->Mode->Info->VerticalResolution);
+
+    // Print((CHAR16*)L"Before pointer: %u x %u\n",
+    // gop->Mode->Info->HorizontalResolution,
+    // gop->Mode->Info->VerticalResolution);
+    // stallSecs(5);
+
+    // simple pointer protocol
+    EFI_SIMPLE_POINTER_PROTOCOL* pointerProt;
+    // get the relevant protocol
+    locateStatus = gBS->LocateProtocol(
+        &gEfiSimplePointerProtocolGuid,
+        nullptr,
+        (VOID**)&pointerProt
+    );
+    if (EFI_ERROR(locateStatus))
+    {
+        Print((CHAR16*)L"There was an error locating the simple pointer protocol.\n");
+        Print((CHAR16*)L"%r\n", locateStatus);
+        
+        stallSecs(3);
+        return EFI_SUCCESS;
+    }
+
+    // Print((CHAR16*)L"After pointer: %u x %u\n",
+    // gop->Mode->Info->HorizontalResolution,
+    // gop->Mode->Info->VerticalResolution);
+    // stallSecs(5);
+
+
+    // // UINTN horizontalRes = gop->Mode->Info->HorizontalResolution;
+    // // UINTN verticalRes = gop->Mode->Info->VerticalResolution;
     // UINTN frameBfrSize = gop->Mode->FrameBufferSize;
     // UINTN pixelsPerScanLine = gop->Mode->Info->PixelsPerScanLine;
     // 
@@ -125,21 +195,27 @@ EFI_STATUS EFIAPI UefiMain(
     //     }
     // }
 
-    clearScreen();
-    setCursorPos(0,0);
+    // clearScreen();
 
-    setCursorAttribute(attributeColour(EFI_WHITE, EFI_BLUE));
-    Print((CHAR16*)L"\n");
-    Print((CHAR16*)L"|-------------------------------|\n");
-    Print((CHAR16*)L"|                               |\n");
-    Print((CHAR16*)L"|    m   m Yy yY oOOOo sSSSS    |\n");
-    Print((CHAR16*)L"|    Mm mM  YyY  O   O S        |\n");
-    Print((CHAR16*)L"|    M M M   Y   O   O sSSSs    |\n");
-    Print((CHAR16*)L"|    M M M   Y   O   O     S    |\n");
-    Print((CHAR16*)L"|    M M M   Y   oOOOo SSSSs    |\n");
-    Print((CHAR16*)L"|                               |\n");
-    Print((CHAR16*)L"|-------------------------------|\n");
-    Print((CHAR16*)L"\n");
+    // Print((CHAR16*)L"After clearScreen(): %u x %u\n",
+    // gop->Mode->Info->HorizontalResolution,
+    // gop->Mode->Info->VerticalResolution);
+    // stallSecs(5);
+
+    // setCursorPos(0,0);
+
+    // setCursorAttribute(attributeColour(EFI_WHITE, EFI_BLUE));
+    // Print((CHAR16*)L"\n");
+    // Print((CHAR16*)L"|-------------------------------|\n");
+    // Print((CHAR16*)L"|                               |\n");
+    // Print((CHAR16*)L"|    m   m Yy yY oOOOo sSSSS    |\n");
+    // Print((CHAR16*)L"|    Mm mM  YyY  O   O S        |\n");
+    // Print((CHAR16*)L"|    M M M   Y   O   O sSSSs    |\n");
+    // Print((CHAR16*)L"|    M M M   Y   O   O     S    |\n");
+    // Print((CHAR16*)L"|    M M M   Y   oOOOo SSSSs    |\n");
+    // Print((CHAR16*)L"|                               |\n");
+    // Print((CHAR16*)L"|-------------------------------|\n");
+    // Print((CHAR16*)L"\n");
 
     // setCursorAttribute(attributeColour(EFI_WHITE, EFI_BLACK));
     // Print((CHAR16*)L"             INFO\n");
@@ -164,43 +240,181 @@ EFI_STATUS EFIAPI UefiMain(
 
     // EFI_GRAPHICS_OUTPUT_BLT_PIXEL* colours[6] = {&red, &green, &blue, &cyan, &yellow, &pink};
 
+    
+
+    EFI_GRAPHICS_OUTPUT_BLT_PIXEL bg{122,124,2,0};
+    EFI_GRAPHICS_OUTPUT_BLT_PIXEL highlight{255,255,255,0};
+    // EFI_GRAPHICS_OUTPUT_BLT_PIXEL taskbar{81,82,14,0};
+
     // array of pixels
     EFI_GRAPHICS_OUTPUT_BLT_PIXEL* frameBfr;
     
+    UINTN frameBfrWidth = gop->Mode->Info->HorizontalResolution;
+    UINTN frameBfrHeight = gop->Mode->Info->VerticalResolution;
+
     // fill array of pixels
     EFI_STATUS initFrameBfrStatus = framebuffer::initFramebuffer(
         &frameBfr,
-        gop->Mode->Info->HorizontalResolution * gop->Mode->Info->VerticalResolution,
-        EFI_GRAPHICS_OUTPUT_BLT_PIXEL{59,30,46,0}
+        frameBfrWidth * frameBfrHeight,
+        highlight
     );
     if (EFI_ERROR(initFrameBfrStatus))
     {
-        Print((CHAR16*)L"There was an error initiating the framebuffer.\n");
-        Print((CHAR16*)L"%r\n", initFrameBfrStatus);        
+        Print((CHAR16*)L"There was an error initialising the framebuffer.\n");
+        Print((CHAR16*)L"%r\n", initFrameBfrStatus);
         stallSecs(3);
         return EFI_SUCCESS;
     }
 
-    // frameBfr[horizontalRes*15 + 15] = EFI_GRAPHICS_OUTPUT_BLT_PIXEL{244,145,255,0};
-    // frameBfr[horizontalRes*14 + 14] = EFI_GRAPHICS_OUTPUT_BLT_PIXEL{244,145,255,0};
-    // frameBfr[horizontalRes*14 + 15] = EFI_GRAPHICS_OUTPUT_BLT_PIXEL{244,145,255,0};
-    // frameBfr[horizontalRes*15 + 14] = EFI_GRAPHICS_OUTPUT_BLT_PIXEL{244,145,255,0};
 
+    // // fill array of pixels
+    // EFI_STATUS initFrameBfrStatus = framebuffer::initFramebuffer(
+    //     &frameBfr,
+    //     frameBfrWidth * frameBfrHeight,
+    //     highlight
+    // );
+    // if (EFI_ERROR(initFrameBfrStatus))
+    // {
+    //     Print((CHAR16*)L"There was an error initialising the framebuffer.\n");
+    //     Print((CHAR16*)L"%r\n", initFrameBfrStatus);
+    //     stallSecs(3);
+    //     return EFI_SUCCESS;
+    // }
 
-    // display array of pixels
-    EFI_STATUS presentStatus = renderer::presentBuffer(gop, &frameBfr, gop->Mode->Info->HorizontalResolution, gop->Mode->Info->VerticalResolution);
-    if (EFI_ERROR(presentStatus))
-    {
-        Print((CHAR16*)L"There was an error presenting the framebuffer.\n");
-        Print((CHAR16*)L"%r\n", presentStatus);     
-        stallSecs(3);
-        return EFI_SUCCESS;
-    }
+    // UINTN padding = 3;
 
-    stallSecs(3);
+    // renderer::renderRectangle(
+    //     &frameBfr,
+    //     frameBfrWidth, frameBfrHeight,
+    //     frameBfrWidth - padding*2, frameBfrHeight - padding*2,
+    //     padding-1, padding-1,
+    //     bg
+    // );
+
+    // renderer::renderRectangle(
+    //     &frameBfr,
+    //     frameBfrWidth, frameBfrHeight,
+    //     frameBfrWidth - padding*2, 50 - padding*2,
+    //     padding-1, (frameBfrHeight - 50) - (padding-1),
+    //     taskbar
+    // );
+
+    // // display array of pixels
+    // EFI_STATUS presentStatus = renderer::presentBuffer(gop, &frameBfr);
+    // if (EFI_ERROR(presentStatus))
+    // {
+    //     Print((CHAR16*)L"There was an error presenting the framebuffer.\n");
+    //     Print((CHAR16*)L"%r\n", presentStatus);     
+    //     stallSecs(3);
+    //     return EFI_SUCCESS;
+    // }
     
+
+
+    // fps handling
+    float fps = 30.0f;
+    float framePause = (float)(1.0f/fps);
+    float timeSpent = 0.0f;
+    
+    UINTN cursorPosX = 0;
+    UINTN cursorPosY = 0;
+
+    renderer::displayRect cursorRect = renderer::displayRect{
+        cursorPosX,cursorPosY,
+        100,100,
+        highlight
+    };
+
+    UINTN maxCursorPosX = frameBfrWidth - cursorRect.w;
+    UINTN maxCursorPosY = frameBfrHeight - cursorRect.h;
+
+    bool running = true;
+    while (running)
+    {
+        // get pointer state
+        EFI_SIMPLE_POINTER_STATE pointerState;
+        EFI_STATUS getPointerStateStatus = pointerProt->GetState(pointerProt, &pointerState);
+
+        // if there is relevant mouse data, apply it
+        if (!EFI_ERROR(getPointerStateStatus))
+        {
+            INT32 cursorDeltaX = pointerState.RelativeMovementX;
+            INT32 cursorDeltaY = pointerState.RelativeMovementY;
+
+            // ensure cursor maintains confines of screen
+            if (((INT32)cursorPosX + cursorDeltaX) < 0)
+            {
+                cursorPosX = 0;
+            }
+            else if (((INT32)cursorPosX + cursorDeltaX) > (INT32)maxCursorPosX)
+            {
+                cursorPosX = maxCursorPosX;
+            }
+            else
+            {
+                cursorPosX = (INT32)cursorPosX + cursorDeltaX;
+            }
+
+            if (((INT32)cursorPosY + cursorDeltaY) < 0)
+            {
+                cursorPosY = 0;
+            }
+            else if (((INT32)cursorPosY + cursorDeltaY) > (INT32)maxCursorPosY)
+            {
+                cursorPosY = maxCursorPosY;
+            }
+            else
+            {
+                cursorPosY = (INT32)cursorPosY + cursorDeltaY;
+            }
+
+            cursorRect.x = cursorPosX;
+            cursorRect.y = cursorPosY;
+
+            if (pointerState.RightButton)
+            {
+                running = false;
+            }
+        }
+        else 
+        {
+            setCursorPos(0,0);
+            Print((CHAR16*)L"Mouse error: %r\n", getPointerStateStatus);
+        }
+
+        renderer::renderRectangle(
+            &frameBfr,
+            frameBfrWidth, frameBfrHeight,
+            frameBfrWidth, frameBfrHeight,
+            0, 0,
+            bg
+        );
+
+        renderer::renderDisplayRect(
+            &frameBfr,
+            frameBfrWidth, frameBfrHeight,
+            cursorRect
+        );
+
+        // Print((CHAR16*)L"Framebuffer: %u x %u\n", frameBfrWidth, frameBfrHeight);
+        // stallSecs(5);
+
+        EFI_STATUS presentStatus = renderer::presentBuffer(gop, &frameBfr);
+        if (EFI_ERROR(presentStatus))
+        {
+            Print((CHAR16*)L"There was an error presenting the framebuffer.\n");
+            Print((CHAR16*)L"%r\n", presentStatus);     
+            stallSecs(3);
+            return EFI_SUCCESS;
+        }
+        
+        stallSecs(framePause);
+        timeSpent += framePause;
+    }
+
     framebuffer::freeFramebuffer(&frameBfr);
     return EFI_SUCCESS;
+
 
 
 

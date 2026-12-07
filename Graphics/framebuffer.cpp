@@ -23,8 +23,7 @@ namespace framebuffer
 
         for (UINTN i = 0; i < pixelCount; i++)
         {
-            (*screenBuffer)[i].Reserved = 0;
-
+            (*screenBuffer)[i].Reserved = initColour.Reserved;
             (*screenBuffer)[i].Blue = initColour.Blue;
             (*screenBuffer)[i].Green = initColour.Green;
             (*screenBuffer)[i].Red = initColour.Red;
